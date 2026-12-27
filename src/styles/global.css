@@ -1,0 +1,19 @@
+:root {
+  color-scheme: dark;
+
+  --ground: #161616;
+  --accent: #ffc400;
+  --danger: #ff9385;
+  --space: 1rem;
+  --title: bold clamp(1.75rem, 5vw, 3rem) / 1.1 system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  font-family: system-ui, sans-serif;
+}
