@@ -2,11 +2,12 @@
 import { computed } from "vue";
 import { useDrop } from "../composables/useDrop";
 import { useVideo } from "../composables/useVideo";
+import Actions from "./Actions.vue";
 import Drop from "./Drop.vue";
 import Player from "./Player.vue";
 
-const { state, open, fail } = useVideo();
-const dragging = useDrop(open);
+const { state, open, close, fail } = useVideo();
+useDrop(open);
 
 const video = computed(() => (state.value.kind === "ready" ? state.value : null));
 const error = computed(() => {
@@ -18,7 +19,10 @@ const error = computed(() => {
 
 <template>
   <main class="editor">
-    <Player v-if="video" :url="video.url" @fail="fail" />
+    <template v-if="video">
+      <Player :url="video.url" @fail="fail" />
+      <Actions :key="video.url" :file="video.file" @close="close" />
+    </template>
     <Drop v-else :error="error" @select="open" />
   </main>
 </template>
@@ -26,16 +30,5 @@ const error = computed(() => {
 <style scoped>
 .editor {
   height: 100dvh;
-
-  .overlay {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    border: 4px solid var(--accent);
-    background: color-mix(in srgb, var(--ground) 65%, transparent);
-    font: var(--title);
-    pointer-events: none;
-  }
 }
 </style>

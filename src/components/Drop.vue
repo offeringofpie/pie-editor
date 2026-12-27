@@ -42,6 +42,7 @@ const pick = (event: Event) => {
   }
 
   .title {
+    color: var(--accent);
     font: var(--title);
     text-wrap: balance;
   }

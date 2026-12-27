@@ -15,6 +15,7 @@
   "dependencies": {
     "@astrojs/vue": "^7.1.7",
     "astro": "^7.5.2",
+    "mediabunny": "^1.66.8",
     "vue": "^3.5.48"
   }
 }

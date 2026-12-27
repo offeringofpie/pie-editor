@@ -1,9 +1,9 @@
 :root {
   color-scheme: dark;
 
-  --ground: #161616;
-  --accent: #ffc400;
-  --danger: #ff9385;
+  --ground: #04141e;
+  --accent: #64dbe8;
+  --danger: #ff6d04;
   --space: 1rem;
   --title: bold clamp(1.75rem, 5vw, 3rem) / 1.1 system-ui, sans-serif;
 }

@@ -1,26 +1,18 @@
-import { onMounted, onUnmounted, ref, type Ref } from "vue";
+import { onMounted, onUnmounted } from "vue";
 
-export const useDrop = (onFile: (file: File) => void): Ref<boolean> => {
-  const dragging = ref(false);
+const fileType = "Files";
 
+export const useDrop = (onFile: (file: File) => void): void => {
   const over = (event: DragEvent) => {
-    if (!event.dataTransfer?.types.includes("Files")) {
+    if (!event.dataTransfer?.types.includes(fileType)) {
       return;
     }
 
     event.preventDefault();
-    dragging.value = true;
-  };
-
-  const leave = (event: DragEvent) => {
-    if (!event.relatedTarget) {
-      dragging.value = false;
-    }
   };
 
   const drop = (event: DragEvent) => {
     const file = event.dataTransfer?.files[0];
-    dragging.value = false;
 
     if (!file) {
       return;
@@ -32,15 +24,11 @@ export const useDrop = (onFile: (file: File) => void): Ref<boolean> => {
 
   onMounted(() => {
     window.addEventListener("dragover", over);
-    window.addEventListener("dragleave", leave);
     window.addEventListener("drop", drop);
   });
 
   onUnmounted(() => {
     window.removeEventListener("dragover", over);
-    window.removeEventListener("dragleave", leave);
     window.removeEventListener("drop", drop);
   });
-
-  return dragging;
 };
