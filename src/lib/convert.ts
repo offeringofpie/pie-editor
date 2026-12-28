@@ -15,7 +15,10 @@ import {
   type InputVideoTrack,
 } from "mediabunny";
 
+export type Clip = { start: number; end: number };
+
 type Options = {
+  clip: Clip;
   signal: AbortSignal;
   onProgress: (progress: number) => void;
 };
@@ -36,7 +39,10 @@ const getAudioOptions = async (track: InputAudioTrack): Promise<ConversionAudioO
   return { codec: codec === "opus" ? "opus" : "aac" };
 };
 
-export const convert = async (file: File, { signal, onProgress }: Options): Promise<Result> => {
+export const convert = async (
+  file: File,
+  { clip, signal, onProgress }: Options,
+): Promise<Result> => {
   const target = new BufferTarget();
 
   const conversion = await Conversion.init({
@@ -44,6 +50,8 @@ export const convert = async (file: File, { signal, onProgress }: Options): Prom
     output: new Output({ format, target }),
     video: getVideoOptions,
     audio: getAudioOptions,
+    trim: clip,
+    copy: { boundaryPolicy: "shrink", boundaryTolerance: 0.05 },
   });
 
   const kept = conversion.utilizedTracks.map((track) => track.type);

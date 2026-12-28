@@ -12,7 +12,7 @@ defineProps<{ value: number }>();
   top: 0;
   left: 0;
   width: 100%;
-  height: calc(var(--space) / 2);
+  height: 0.5rem;
   border: 0;
   background: color-mix(in srgb, var(--accent) 30%, var(--ground));
   appearance: none;

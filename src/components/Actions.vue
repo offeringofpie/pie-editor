@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useExport } from "../composables/useExport";
+import { type Clip } from "../lib/convert";
 import Progress from "./Progress.vue";
 
-const props = defineProps<{ file: File }>();
+const props = defineProps<{ file: File; clip: Clip }>();
 const emit = defineEmits<{ close: [] }>();
 
-const { state, start } = useExport(props.file);
+const { state, start } = useExport(props.file, props.clip);
 
 const running = computed(() => state.value.kind === "running");
 const progress = computed(() => (state.value.kind === "running" ? state.value.progress : 0));
@@ -52,18 +53,18 @@ const close = () => emit("close");
   right: var(--space);
   display: grid;
   justify-items: end;
-  gap: calc(var(--space) / 2);
-  max-width: min(24rem, 100% - 2 * var(--space));
+  gap: 0.5rem;
+  max-width: min(24rem, 100% - 2rem);
 
   .buttons {
     display: flex;
     gap: calc(var(--space) / 16);
     overflow: hidden;
-    border-radius: calc(var(--space) / 2);
+    border-radius: 0.5rem;
   }
 
   button {
-    padding: calc(var(--space) / 2);
+    padding: 0.5rem;
     border: 0;
     background: var(--accent);
     color: var(--ground);
@@ -82,13 +83,13 @@ const close = () => emit("close");
 
   svg {
     display: block;
-    width: calc(1.5 * var(--space));
-    height: calc(1.5 * var(--space));
+    width: 1.5rem;
+    height: 1.5rem;
   }
 
   p {
     margin: 0;
-    padding: calc(var(--space) / 2) var(--space);
+    padding: 0.5rem 1rem;
     background: var(--ground);
     color: var(--danger);
     overflow-wrap: anywhere;

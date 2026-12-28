@@ -1,4 +1,5 @@
 import { onUnmounted, ref, type Ref } from "vue";
+import type { Clip } from "../lib/convert";
 import { save } from "../lib/save";
 
 const abortError = "AbortError";
@@ -14,7 +15,7 @@ type Export = {
   start: () => Promise<void>;
 };
 
-export const useExport = (file: File): Export => {
+export const useExport = (file: File, clip: Clip): Export => {
   const state = ref<State>({ kind: "idle" });
   const controller = new AbortController();
 
@@ -27,7 +28,11 @@ export const useExport = (file: File): Export => {
 
     try {
       const { convert } = await import("../lib/convert");
-      const { blob, lostAudio } = await convert(file, { signal: controller.signal, onProgress });
+      const { blob, lostAudio } = await convert(file, {
+        clip: { ...clip },
+        signal: controller.signal,
+        onProgress,
+      });
 
       await save(blob, file.name.replace(/\.[^.]+$/, ""));
       state.value = { kind: "done", lostAudio };

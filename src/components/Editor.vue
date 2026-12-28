@@ -2,7 +2,6 @@
 import { computed } from "vue";
 import { useDrop } from "../composables/useDrop";
 import { useVideo } from "../composables/useVideo";
-import Actions from "./Actions.vue";
 import Drop from "./Drop.vue";
 import Player from "./Player.vue";
 
@@ -19,16 +18,22 @@ const error = computed(() => {
 
 <template>
   <main class="editor">
-    <template v-if="video">
-      <Player :url="video.url" @fail="fail" />
-      <Actions :key="video.url" :file="video.file" @close="close" />
-    </template>
+    <Player
+      v-if="video"
+      :key="video.url"
+      :file="video.file"
+      :url="video.url"
+      @close="close"
+      @fail="fail"
+    />
     <Drop v-else :error="error" @select="open" />
   </main>
 </template>
 
 <style scoped>
 .editor {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   height: 100dvh;
 }
 </style>
