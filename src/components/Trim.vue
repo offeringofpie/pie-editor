@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Clip } from "../lib/convert";
+import Length from "./Length.vue";
 
 const props = defineProps<{ clip: Clip; duration: number; time: number; playing: boolean }>();
 const emit = defineEmits<{
@@ -30,6 +31,12 @@ const seek = (event: Event) => emit("seek", clamp(event, props.clip.start, props
 const moveStart = (event: Event) => emit("start", clamp(event, 0, props.clip.end - minLength));
 const moveEnd = (event: Event) => {
   emit("end", clamp(event, props.clip.start + minLength, props.duration));
+};
+
+const setLength = (seconds: number) => {
+  const end = props.clip.start + Math.max(seconds, minLength);
+
+  emit("end", Math.min(end, props.duration));
 };
 </script>
 
@@ -69,16 +76,21 @@ const moveEnd = (event: Event) => {
         @input="moveEnd"
       />
     </fieldset>
+    <Length :clip="clip" :duration="duration" @change="setLength" />
   </div>
 </template>
 
 <style scoped>
 .trim {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space);
   padding: var(--space);
+
+  .length {
+    margin-left: auto;
+  }
 
   button {
     padding: 0.5rem;
@@ -96,6 +108,7 @@ const moveEnd = (event: Event) => {
 
   fieldset {
     display: grid;
+    flex: 1 1 10rem;
     grid-template-rows: 0.25rem;
     align-items: center;
     margin: 0 1rem;
