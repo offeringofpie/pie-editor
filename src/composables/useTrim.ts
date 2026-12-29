@@ -4,8 +4,13 @@ import type { Clip } from "../lib/convert";
 type Trim = {
   clip: Clip;
   duration: Ref<number>;
+  time: Ref<number>;
+  playing: Ref<boolean>;
   load: () => void;
   play: () => void;
+  pause: () => void;
+  toggle: () => void;
+  seek: (seconds: number) => void;
   setStart: (seconds: number) => void;
   setEnd: (seconds: number) => void;
 };
@@ -13,6 +18,8 @@ type Trim = {
 export const useTrim = (video: Ref<HTMLVideoElement | null>): Trim => {
   const clip = reactive<Clip>({ start: 0, end: Infinity });
   const duration = ref(0);
+  const time = ref(0);
+  const playing = ref(false);
 
   const load = () => {
     duration.value = video.value!.duration;
@@ -20,27 +27,38 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>): Trim => {
   };
 
   const seek = (seconds: number) => {
-    video.value!.pause();
     video.value!.currentTime = seconds;
+    time.value = seconds;
+  };
+
+  const stopAt = (seconds: number) => {
+    video.value!.pause();
+    seek(seconds);
   };
 
   const setStart = (seconds: number) => {
     clip.start = seconds;
-    seek(seconds);
+    stopAt(seconds);
   };
 
   const setEnd = (seconds: number) => {
     clip.end = seconds;
-    seek(seconds);
+    stopAt(seconds);
   };
 
   const endStop = () => {
-    if (!video.value || video.value.paused) {
+    if (!video.value) {
       return;
     }
 
-    if (video.value.currentTime >= clip.end) {
-      seek(clip.end);
+    time.value = video.value.currentTime;
+
+    if (video.value.paused) {
+      return;
+    }
+
+    if (time.value >= clip.end) {
+      stopAt(clip.end);
       return;
     }
 
@@ -51,11 +69,37 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>): Trim => {
     const { currentTime } = video.value!;
 
     if (currentTime < clip.start || currentTime >= clip.end) {
-      video.value!.currentTime = clip.start;
+      seek(clip.start);
     }
 
+    playing.value = true;
     endStop();
   };
 
-  return { clip, duration, load, play, setStart, setEnd };
+  const pause = () => {
+    playing.value = false;
+  };
+
+  const toggle = () => {
+    if (playing.value) {
+      video.value!.pause();
+      return;
+    }
+
+    video.value!.play();
+  };
+
+  return {
+    clip,
+    duration,
+    time,
+    playing,
+    load,
+    play,
+    pause,
+    toggle,
+    seek,
+    setStart,
+    setEnd,
+  };
 };

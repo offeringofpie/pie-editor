@@ -1,57 +1,178 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { Clip } from "../lib/convert";
 
-const props = defineProps<{ clip: Clip; duration: number }>();
-const emit = defineEmits<{ start: [seconds: number]; end: [seconds: number] }>();
+const props = defineProps<{ clip: Clip; duration: number; time: number; playing: boolean }>();
+const emit = defineEmits<{
+  toggle: [];
+  seek: [seconds: number];
+  start: [seconds: number];
+  end: [seconds: number];
+}>();
 
 const minLength = 0.1;
 const step = 0.01;
 
-const moveStart = (event: Event) => {
+const label = computed(() => (props.playing ? "Pause" : "Play"));
+const from = computed(() => `${(props.clip.start / props.duration) * 100}%`);
+const to = computed(() => `${(props.clip.end / props.duration) * 100}%`);
+
+const clamp = (event: Event, min: number, max: number) => {
   const input = event.target as HTMLInputElement;
 
-  input.value = String(Math.min(input.valueAsNumber, props.clip.end - minLength));
-  emit("start", input.valueAsNumber);
+  input.value = String(Math.min(Math.max(input.valueAsNumber, min), max));
+
+  return input.valueAsNumber;
 };
 
+const toggle = () => emit("toggle");
+const seek = (event: Event) => emit("seek", clamp(event, props.clip.start, props.clip.end));
+const moveStart = (event: Event) => emit("start", clamp(event, 0, props.clip.end - minLength));
 const moveEnd = (event: Event) => {
-  const input = event.target as HTMLInputElement;
-
-  input.value = String(Math.max(input.valueAsNumber, props.clip.start + minLength));
-  emit("end", input.valueAsNumber);
+  emit("end", clamp(event, props.clip.start + minLength, props.duration));
 };
 </script>
 
 <template>
-  <fieldset class="trim">
-    <legend>Trim</legend>
-    <label>
-      Start
-      <input type="range" :step="step" :max="duration" :value="clip.start" @input="moveStart" />
-    </label>
-    <label>
-      End
-      <input type="range" :step="step" :max="duration" :value="clip.end" @input="moveEnd" />
-    </label>
-  </fieldset>
+  <div class="trim">
+    <button type="button" :aria-label="label" :title="label" @click="toggle">
+      <svg aria-hidden="true">
+        <use v-if="playing" href="#pause" />
+        <use v-else href="#play" />
+      </svg>
+    </button>
+    <fieldset aria-label="Trim">
+      <input
+        class="position"
+        type="range"
+        aria-label="Position"
+        step="any"
+        :max="duration"
+        :value="time"
+        @input="seek"
+      />
+      <input
+        class="start"
+        type="range"
+        aria-label="Start"
+        :step="step"
+        :max="duration"
+        :value="clip.start"
+        @input="moveStart"
+      />
+      <input
+        type="range"
+        aria-label="End"
+        :step="step"
+        :max="duration"
+        :value="clip.end"
+        @input="moveEnd"
+      />
+    </fieldset>
+  </div>
 </template>
 
 <style scoped>
 .trim {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.5rem var(--space);
-  margin: 0;
+  align-items: center;
+  gap: var(--space);
   padding: var(--space);
-  border: 0;
-  accent-color: var(--accent);
 
-  legend {
-    padding: 0;
+  button {
+    padding: 0.5rem;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    cursor: pointer;
   }
 
-  label {
-    display: contents;
+  svg {
+    display: block;
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  fieldset {
+    display: grid;
+    grid-template-rows: 0.25rem;
+    align-items: center;
+    margin: 0 1rem;
+    padding: 0;
+    border: 0;
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--accent) 30%, var(--ground))
+      linear-gradient(
+        to right,
+        transparent v-bind(from),
+        var(--accent) v-bind(from) v-bind(to),
+        transparent v-bind(to)
+      );
+  }
+
+  input {
+    grid-area: 1 / 1;
+    width: calc(100% + 1rem);
+    margin: 0;
+    background: none;
+    color: inherit;
+    pointer-events: none;
+    appearance: none;
+
+    &.start {
+      margin-left: -1rem;
+    }
+
+    &.position {
+      width: calc(100% + 0.25rem);
+      margin-left: -0.125rem;
+      pointer-events: auto;
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    &::-webkit-slider-thumb {
+      width: 1rem;
+      height: 1rem;
+      border-radius: 1rem;
+      background: currentColor;
+      box-shadow: 0 0 0 2px var(--ground);
+      pointer-events: auto;
+      appearance: none;
+    }
+
+    &::-moz-range-thumb {
+      width: 1rem;
+      height: 1rem;
+      border: 0;
+      border-radius: 1rem;
+      background: currentColor;
+      box-shadow: 0 0 0 2px var(--ground);
+      pointer-events: auto;
+    }
+
+    &.position::-webkit-slider-thumb {
+      width: 0.25rem;
+      height: 1.5rem;
+    }
+
+    &.position::-moz-range-thumb {
+      width: 0.25rem;
+      height: 1.5rem;
+    }
+
+    &:focus-visible::-webkit-slider-thumb {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    &:focus-visible::-moz-range-thumb {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
   }
 }
 </style>
