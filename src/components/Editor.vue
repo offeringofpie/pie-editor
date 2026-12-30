@@ -23,6 +23,7 @@ const error = computed(() => {
       :key="video.url"
       :file="video.file"
       :url="video.url"
+      @open="open"
       @close="close"
       @fail="fail"
     />
@@ -33,7 +34,7 @@ const error = computed(() => {
 <style scoped>
 .editor {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
 }
 </style>

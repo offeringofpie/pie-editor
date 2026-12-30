@@ -3,7 +3,13 @@ import { computed } from "vue";
 import type { Clip } from "../lib/convert";
 import Length from "./Length.vue";
 
-const props = defineProps<{ clip: Clip; duration: number; time: number; playing: boolean }>();
+const props = defineProps<{
+  clip: Clip;
+  duration: number;
+  time: number;
+  playing: boolean;
+  trimming: boolean;
+}>();
 const emit = defineEmits<{
   toggle: [];
   seek: [seconds: number];
@@ -59,6 +65,7 @@ const setLength = (seconds: number) => {
         @input="seek"
       />
       <input
+        v-if="trimming"
         class="start"
         type="range"
         aria-label="Start"
@@ -68,6 +75,7 @@ const setLength = (seconds: number) => {
         @input="moveStart"
       />
       <input
+        v-if="trimming"
         type="range"
         aria-label="End"
         :step="step"
@@ -76,7 +84,7 @@ const setLength = (seconds: number) => {
         @input="moveEnd"
       />
     </fieldset>
-    <Length :clip="clip" :duration="duration" @change="setLength" />
+    <Length v-if="trimming" :clip="clip" :duration="duration" @change="setLength" />
   </div>
 </template>
 

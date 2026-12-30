@@ -1,19 +1,15 @@
 <script setup lang="ts">
+import Picker from "./Picker.vue";
+
 defineProps<{ error: string }>();
 const emit = defineEmits<{ select: [file: File] }>();
 
-const pick = (event: Event) => {
-  const file = (event.target as HTMLInputElement).files?.[0];
-
-  if (file) {
-    emit("select", file);
-  }
-};
+const select = (file: File) => emit("select", file);
 </script>
 
 <template>
   <label class="drop">
-    <input type="file" accept="video/*,.mkv" @change="pick" />
+    <Picker @select="select" />
     <span class="title">Click or drop here</span>
     <span class="error" role="alert">{{ error }}</span>
   </label>
@@ -24,7 +20,7 @@ const pick = (event: Event) => {
   display: grid;
   place-content: center;
   gap: var(--space);
-  height: 100%;
+  min-height: 100vh;
   padding: var(--space);
   text-align: center;
   cursor: pointer;
