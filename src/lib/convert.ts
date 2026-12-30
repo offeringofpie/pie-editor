@@ -23,9 +23,10 @@ type Options = {
   onProgress: (progress: number) => void;
 };
 
-type Result = { blob: Blob; lostAudio: boolean };
+export type Result = { blob: Blob; lostAudio: boolean };
 
-const format = new Mp4OutputFormat();
+export const format = new Mp4OutputFormat();
+export const formats = [MP4, QTFF, WEBM, MATROSKA];
 
 const getVideoOptions = async (track: InputVideoTrack): Promise<ConversionVideoOptions> => {
   const codec = await track.getCodec();
@@ -46,7 +47,7 @@ export const convert = async (
   const target = new BufferTarget();
 
   const conversion = await Conversion.init({
-    input: new Input({ formats: [MP4, QTFF, WEBM, MATROSKA], source: new BlobSource(file) }),
+    input: new Input({ formats, source: new BlobSource(file) }),
     output: new Output({ format, target }),
     video: getVideoOptions,
     audio: getAudioOptions,

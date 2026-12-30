@@ -23,7 +23,6 @@ const error = computed(() => {
       :key="video.url"
       :file="video.file"
       :url="video.url"
-      @open="open"
       @close="close"
       @fail="fail"
     />

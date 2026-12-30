@@ -1,3 +1,5 @@
+import type { Clip } from "./convert";
+
 const minute = 60;
 const hour = 60 * minute;
 
@@ -10,4 +12,8 @@ export const format = (seconds: number): string => {
 
 export const parse = (text: string): number => {
   return text.split(":").reduce((total, part) => total * minute + Number(part), 0);
+};
+
+export const sum = (clips: Clip[]): number => {
+  return clips.reduce((total, { start, end }) => total + end - start, 0);
 };

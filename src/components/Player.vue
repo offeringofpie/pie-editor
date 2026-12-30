@@ -4,16 +4,33 @@ import { useExport } from "../composables/useExport";
 import { useTrim } from "../composables/useTrim";
 import Menu from "./Menu.vue";
 import Progress from "./Progress.vue";
-import Trim from "./Trim.vue";
+import Track from "./Track.vue";
 
 const props = defineProps<{ file: File; url: string }>();
-const emit = defineEmits<{ open: [file: File]; close: []; fail: [] }>();
+const emit = defineEmits<{ close: []; fail: [] }>();
 
 const video = ref<HTMLVideoElement | null>(null);
-const trimming = ref(false);
-const { clip, duration, time, playing, load, play, pause, toggle, seek, setStart, setEnd } =
-  useTrim(video);
-const { state, start } = useExport(props.file, clip);
+const {
+  clips,
+  selected,
+  splittable,
+  duration,
+  time,
+  playing,
+  load,
+  play,
+  pause,
+  finish,
+  toggle,
+  scrub,
+  setStart,
+  setEnd,
+  select,
+  split,
+  move,
+  remove,
+} = useTrim(video);
+const { state, start } = useExport(props.file, clips);
 
 const running = computed(() => state.value.kind === "running");
 const status = computed(() => (running.value ? "exporting" : "ready"));
@@ -31,25 +48,13 @@ const message = computed(() => {
   return "";
 });
 
-const toggleTrim = () => {
-  trimming.value = !trimming.value;
-};
-
-const open = (file: File) => emit("open", file);
 const close = () => emit("close");
 const fail = () => emit("fail");
 </script>
 
 <template>
   <header class="header">
-    <Menu
-      :status="status"
-      :trimming="trimming"
-      @open="open"
-      @close="close"
-      @trim="toggleTrim"
-      @export="start"
-    />
+    <Menu :status="status" @close="close" @export="start" />
     <Progress v-if="running" class="bar" :value="progress" />
     <p v-else-if="message" class="message" role="alert">{{ message }}</p>
   </header>
@@ -61,20 +66,26 @@ const fail = () => emit("fail");
     @loadedmetadata="load"
     @play="play"
     @pause="pause"
+    @ended="finish"
     @click="toggle"
     @error="fail"
   />
-  <Trim
+  <Track
     v-if="duration"
-    :clip="clip"
+    :clips="clips"
+    :selected="selected"
     :duration="duration"
     :time="time"
     :playing="playing"
-    :trimming="trimming"
+    :splittable="splittable"
     @toggle="toggle"
-    @seek="seek"
+    @split="split"
+    @remove="remove"
+    @scrub="scrub"
     @start="setStart"
     @end="setEnd"
+    @select="select"
+    @move="move"
   />
 </template>
 
