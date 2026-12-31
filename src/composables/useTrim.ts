@@ -2,6 +2,7 @@ import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import type { Clip } from "../lib/convert";
 import type { Source } from "../lib/source";
 import { sum } from "../lib/time";
+import type { Cuts } from "./useScan";
 import { useUndo, type Edit } from "./useUndo";
 
 export const minimum = 0.1;
@@ -26,6 +27,7 @@ type Trim = {
   settle: () => void;
   select: (index: number) => void;
   split: () => void;
+  slice: (cuts: Cuts) => boolean;
   move: (index: number) => void;
   remove: () => void;
   undo: () => void;
@@ -33,6 +35,20 @@ type Trim = {
 };
 
 const whole = (source: Source): Clip => ({ source, start: 0, end: source.duration });
+
+const divide = (clip: Clip, cuts: number[]): Clip[] => {
+  const starts = [clip.start];
+
+  for (const cut of cuts) {
+    if (cut - starts[starts.length - 1] >= minimum && clip.end - cut >= minimum) {
+      starts.push(cut);
+    }
+  }
+
+  return starts.map((start, index) => {
+    return { ...clip, start, end: starts[index + 1] ?? clip.end };
+  });
+};
 
 export const useTrim = (videos: Ref<HTMLVideoElement[]>, sources: () => Source[]): Trim => {
   const clips = ref<Clip[]>(sources().map(whole));
@@ -141,6 +157,24 @@ export const useTrim = (videos: Ref<HTMLVideoElement[]>, sources: () => Source[]
     selected.value += 1;
   };
 
+  const slice = (cuts: Cuts) => {
+    const parts = clips.value.map((clip) => divide(clip, cuts.get(clip.source.url) ?? []));
+    const untouched = parts.every(({ length }) => length === 1);
+
+    if (untouched) {
+      return false;
+    }
+
+    const before = parts.slice(0, selected.value).flat().length;
+    const passed = parts[selected.value].filter(({ start }) => start <= time.value).length;
+
+    record();
+    clips.value = parts.flat();
+    selected.value = before + Math.max(passed - 1, 0);
+
+    return true;
+  };
+
   const move = (index: number) => {
     if (index === selected.value) {
       return;
@@ -187,6 +221,13 @@ export const useTrim = (videos: Ref<HTMLVideoElement[]>, sources: () => Source[]
   const advance = () => {
     if (selected.value === clips.value.length - 1) {
       stopAt(clip.value.end);
+      return;
+    }
+
+    const next = clips.value[selected.value + 1];
+
+    if (next.source.url === clip.value.source.url && next.start === clip.value.end) {
+      selected.value += 1;
       return;
     }
 
@@ -282,6 +323,7 @@ export const useTrim = (videos: Ref<HTMLVideoElement[]>, sources: () => Source[]
     settle,
     select,
     split,
+    slice,
     move,
     remove,
     undo,

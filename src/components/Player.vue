@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useExport } from "../composables/useExport";
 import { useKeys } from "../composables/useKeys";
+import { useScan } from "../composables/useScan";
 import { useTrim } from "../composables/useTrim";
 import type { Source } from "../lib/source";
 import Menu from "./Menu.vue";
@@ -31,16 +32,21 @@ const {
   settle,
   select,
   split,
+  slice,
   move,
   remove,
   undo,
   redo,
 } = useTrim(videos, () => props.sources);
 const { state, start } = useExport(clips);
+const { state: scan, start: detect } = useScan(clips, slice);
 
 const running = computed(() => state.value.kind === "running");
 const status = computed(() => (running.value ? "exporting" : "ready"));
 const progress = computed(() => (state.value.kind === "running" ? state.value.progress : 0));
+
+const scanning = computed(() => scan.value.kind === "running");
+const scanned = computed(() => (scan.value.kind === "running" ? scan.value.progress : 0));
 
 const screens = computed(() => {
   const { url } = clips.value[selected.value].source;
@@ -60,14 +66,25 @@ const message = computed(() => {
   return "";
 });
 
-const messages = computed(() => [props.error, message.value].filter(Boolean));
+const outcome = computed(() => {
+  if (scan.value.kind === "error") {
+    return `Failed: ${scan.value.message}`;
+  }
+
+  if (scan.value.kind === "done" && !scan.value.sliced) {
+    return "No scene cuts to slice";
+  }
+
+  return "";
+});
 
 const close = () => emit("close");
 const fail = (event: Event) => emit("fail", (event.target as HTMLVideoElement).src);
 
 useKeys({
   " ": toggle,
-  s: split,
+  s: detect,
+  x: split,
   backspace: remove,
   delete: remove,
   arrowleft: () => step(-1),
@@ -82,9 +99,12 @@ useKeys({
 <template>
   <header class="header">
     <Menu :status="status" @close="close" @export="start" />
-    <Progress v-if="running" class="bar" :value="progress" />
+    <Progress v-if="running" class="bar" label="Export progress" :value="progress" />
+    <Progress v-else-if="scanning" class="bar" label="Scan progress" :value="scanned" />
     <div class="messages" role="alert">
-      <p v-for="text in messages" :key="text">{{ text }}</p>
+      <p v-if="error">{{ error }}</p>
+      <p v-if="message">{{ message }}</p>
+      <p v-if="outcome">{{ outcome }}</p>
     </div>
   </header>
   <div class="player">

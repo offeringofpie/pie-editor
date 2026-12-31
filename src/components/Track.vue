@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useKeys } from "../composables/useKeys";
 import { minimum } from "../composables/useTrim";
 import type { Clip } from "../lib/convert";
 import { sum } from "../lib/time";
@@ -104,15 +103,6 @@ const hover = (event: PointerEvent) => {
   aim.value = locate(event);
 };
 
-const slice = () => {
-  if (!aiming.value) {
-    return;
-  }
-
-  emit("scrub", aim.value);
-  emit("split");
-};
-
 const resize = (seconds: number) => {
   const stop = clip.value.start + Math.max(seconds, minimum);
 
@@ -137,8 +127,6 @@ const undo = () => emit("undo");
 const redo = () => emit("redo");
 const select = (index: number) => emit("select", index);
 const move = (index: number) => emit("move", index);
-
-useKeys({ x: slice });
 </script>
 
 <template>
@@ -152,7 +140,7 @@ useKeys({ x: slice });
     <button
       type="button"
       aria-label="Cut"
-      title="Cut at playhead (S)"
+      title="Cut at playhead (X)"
       :disabled="uncuttable"
       @click="split"
     >

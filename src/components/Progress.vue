@@ -1,9 +1,9 @@
 <script setup lang="ts">
-defineProps<{ value: number }>();
+defineProps<{ value: number; label: string }>();
 </script>
 
 <template>
-  <progress class="progress" :value="value" aria-label="Export progress" />
+  <progress class="progress" :value="value" :aria-label="label" />
 </template>
 
 <style scoped>
