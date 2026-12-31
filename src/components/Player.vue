@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useExport } from "../composables/useExport";
+import { useKeys } from "../composables/useKeys";
+import { useRate } from "../composables/useRate";
 import { useTrim } from "../composables/useTrim";
 import Menu from "./Menu.vue";
 import Progress from "./Progress.vue";
@@ -14,6 +16,8 @@ const {
   clips,
   selected,
   splittable,
+  oldest,
+  newest,
   duration,
   time,
   playing,
@@ -23,13 +27,17 @@ const {
   finish,
   toggle,
   scrub,
+  step,
   setStart,
   setEnd,
+  settle,
   select,
   split,
   move,
   remove,
-} = useTrim(video);
+  undo,
+  redo,
+} = useTrim(video, useRate(props.file));
 const { state, start } = useExport(props.file, clips);
 
 const running = computed(() => state.value.kind === "running");
@@ -50,6 +58,19 @@ const message = computed(() => {
 
 const close = () => emit("close");
 const fail = () => emit("fail");
+
+useKeys({
+  " ": toggle,
+  s: split,
+  backspace: remove,
+  delete: remove,
+  arrowleft: () => step(-1),
+  arrowright: () => step(1),
+  "mod+z": undo,
+  "mod+shift+z": redo,
+  "mod+y": redo,
+  "mod+s": start,
+});
 </script>
 
 <template>
@@ -78,12 +99,17 @@ const fail = () => emit("fail");
     :time="time"
     :playing="playing"
     :splittable="splittable"
+    :oldest="oldest"
+    :newest="newest"
     @toggle="toggle"
     @split="split"
     @remove="remove"
+    @undo="undo"
+    @redo="redo"
     @scrub="scrub"
     @start="setStart"
     @end="setEnd"
+    @settle="settle"
     @select="select"
     @move="move"
   />

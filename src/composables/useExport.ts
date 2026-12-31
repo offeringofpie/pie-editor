@@ -36,6 +36,10 @@ export const useExport = (file: File, clips: Ref<Clip[]>): Export => {
   };
 
   const start = async () => {
+    if (state.value.kind === "running") {
+      return;
+    }
+
     onProgress(0);
 
     try {

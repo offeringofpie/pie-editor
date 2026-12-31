@@ -24,6 +24,7 @@ const enter = (event: Event) => {
   }
 
   input.value = length.value;
+  input.blur();
 };
 
 const pick = (event: Event) => {
@@ -31,6 +32,7 @@ const pick = (event: Event) => {
 
   emit("change", Number(select.value));
   select.value = "";
+  select.blur();
 };
 </script>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useKey } from "../composables/useKey";
+import { useKeys } from "../composables/useKeys";
 import { minimum } from "../composables/useTrim";
 import type { Clip } from "../lib/convert";
 import { sum } from "../lib/time";
@@ -14,19 +14,26 @@ const props = defineProps<{
   time: number;
   playing: boolean;
   splittable: boolean;
+  oldest: boolean;
+  newest: boolean;
 }>();
 const emit = defineEmits<{
   toggle: [];
   split: [];
   remove: [];
+  undo: [];
+  redo: [];
   scrub: [seconds: number];
   start: [seconds: number];
   end: [seconds: number];
+  settle: [];
   select: [index: number];
   move: [index: number];
 }>();
 
 const grip = ref<{ start: number; scale: number } | null>(null);
+const rail = ref<HTMLElement | null>(null);
+const aim = ref(0);
 
 const label = computed(() => (props.playing ? "Pause" : "Play"));
 const uncuttable = computed(() => !props.splittable);
@@ -43,9 +50,14 @@ const percent = (seconds: number) => `${(seconds / scale.value) * 100}%`;
 const gap = computed(() => percent(Math.max(lead.value, -offset.value)));
 const left = computed(() => percent(offset.value + lead.value - clip.value.start));
 const width = computed(() => percent(props.duration));
+const guide = computed(() => percent(aim.value));
+const aiming = computed(() => aim.value > 0 && aim.value < total.value);
+
+const settle = () => emit("settle");
 
 const release = () => {
   grip.value = null;
+  settle();
 };
 
 const grab = () => {
@@ -67,17 +79,43 @@ const end = (event: Event) => {
   emit("end", clamp(event, clip.value.start + minimum, props.duration));
 };
 
-const point = (event: MouseEvent) => {
-  const rail = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  const seconds = ((event.clientX - rail.left) / rail.width) * scale.value;
+const locate = (event: MouseEvent) => {
+  const box = rail.value!.getBoundingClientRect();
 
-  emit("scrub", Math.min(seconds, total.value));
+  return ((event.clientX - box.left) / box.width) * scale.value;
+};
+
+const point = (event: MouseEvent) => emit("scrub", Math.min(locate(event), total.value));
+
+const leave = () => {
+  aim.value = 0;
+};
+
+const hover = (event: PointerEvent) => {
+  const dragging = event.buttons > 0;
+
+  if (dragging) {
+    leave();
+    return;
+  }
+
+  aim.value = locate(event);
+};
+
+const slice = () => {
+  if (!aiming.value) {
+    return;
+  }
+
+  emit("scrub", aim.value);
+  emit("split");
 };
 
 const resize = (seconds: number) => {
   const stop = clip.value.start + Math.max(seconds, minimum);
 
   emit("end", Math.min(stop, props.duration));
+  settle();
 };
 
 const shift = (distance: number) => {
@@ -93,10 +131,12 @@ const forward = () => shift(1);
 const toggle = () => emit("toggle");
 const split = () => emit("split");
 const remove = () => emit("remove");
+const undo = () => emit("undo");
+const redo = () => emit("redo");
 const select = (index: number) => emit("select", index);
 const move = (index: number) => emit("move", index);
 
-useKey("s", split);
+useKeys({ x: slice });
 </script>
 
 <template>
@@ -125,12 +165,20 @@ useKey("s", split);
     >
       <svg aria-hidden="true"><use href="#remove" /></svg>
     </button>
+    <button type="button" aria-label="Undo" title="Undo" :disabled="oldest" @click="undo">
+      <svg aria-hidden="true"><use href="#undo" /></svg>
+    </button>
+    <button type="button" aria-label="Redo" title="Redo" :disabled="newest" @click="redo">
+      <svg aria-hidden="true"><use href="#redo" /></svg>
+    </button>
     <fieldset
       aria-label="Track"
+      @pointermove="hover"
+      @pointerleave="leave"
       @keydown.alt.left.prevent="back"
       @keydown.alt.right.prevent="forward"
     >
-      <ol @click="point">
+      <ol ref="rail" @click="point">
         <Block
           v-for="(item, index) in clips"
           :key="index"
@@ -142,6 +190,7 @@ useKey("s", split);
           @move="move"
         />
       </ol>
+      <span v-if="aiming" class="guide" />
       <input
         class="position"
         type="range"
@@ -160,6 +209,9 @@ useKey("s", split);
         :value="clip.start"
         @pointerdown="grab"
         @input="start"
+        @keydown.left.exact.stop
+        @keydown.right.exact.stop
+        @keyup="settle"
       />
       <input
         class="end"
@@ -170,6 +222,9 @@ useKey("s", split);
         :value="clip.end"
         @pointerdown="grab"
         @input="end"
+        @keydown.left.exact.stop
+        @keydown.right.exact.stop
+        @keyup="settle"
       />
     </fieldset>
     <Length :clip="clip" :duration="duration" @change="resize" />
@@ -242,6 +297,15 @@ useKey("s", split);
 
   .active {
     margin-left: v-bind(gap);
+  }
+
+  .guide {
+    grid-area: 1 / 1;
+    width: 0;
+    height: calc(var(--height) + var(--space));
+    margin: calc(var(--space) / -2) 0 calc(var(--space) / -2) v-bind(guide);
+    border-left: 1px dashed;
+    pointer-events: none;
   }
 
   input {
