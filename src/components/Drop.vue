@@ -2,9 +2,9 @@
 import Picker from "./Picker.vue";
 
 defineProps<{ error: string }>();
-const emit = defineEmits<{ select: [file: File] }>();
+const emit = defineEmits<{ select: [files: File[]] }>();
 
-const select = (file: File) => emit("select", file);
+const select = (files: File[]) => emit("select", files);
 </script>
 
 <template>

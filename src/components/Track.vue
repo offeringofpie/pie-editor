@@ -10,7 +10,6 @@ import Length from "./Length.vue";
 const props = defineProps<{
   clips: Clip[];
   selected: number;
-  duration: number;
   time: number;
   playing: boolean;
   splittable: boolean;
@@ -42,14 +41,17 @@ const clip = computed(() => props.clips[props.selected]);
 const total = computed(() => sum(props.clips));
 const offset = computed(() => sum(props.clips.slice(0, props.selected)));
 
-const scale = computed(() => grip.value?.scale ?? Math.max(props.duration, total.value));
+const duration = computed(() => clip.value.source.duration);
+const longest = computed(() => Math.max(...props.clips.map(({ source }) => source.duration)));
+
+const scale = computed(() => grip.value?.scale ?? Math.max(longest.value, total.value));
 const lead = computed(() => (grip.value ? clip.value.start - grip.value.start : 0));
 const position = computed(() => offset.value + lead.value + props.time - clip.value.start);
 
 const percent = (seconds: number) => `${(seconds / scale.value) * 100}%`;
 const gap = computed(() => percent(Math.max(lead.value, -offset.value)));
 const left = computed(() => percent(offset.value + lead.value - clip.value.start));
-const width = computed(() => percent(props.duration));
+const width = computed(() => percent(duration.value));
 const guide = computed(() => percent(aim.value));
 const aiming = computed(() => aim.value > 0 && aim.value < total.value);
 
@@ -76,7 +78,7 @@ const clamp = (event: Event, min: number, max: number) => {
 const scrub = (event: Event) => emit("scrub", clamp(event, 0, total.value));
 const start = (event: Event) => emit("start", clamp(event, 0, clip.value.end - minimum));
 const end = (event: Event) => {
-  emit("end", clamp(event, clip.value.start + minimum, props.duration));
+  emit("end", clamp(event, clip.value.start + minimum, duration.value));
 };
 
 const locate = (event: MouseEvent) => {
@@ -114,7 +116,7 @@ const slice = () => {
 const resize = (seconds: number) => {
   const stop = clip.value.start + Math.max(seconds, minimum);
 
-  emit("end", Math.min(stop, props.duration));
+  emit("end", Math.min(stop, duration.value));
   settle();
 };
 

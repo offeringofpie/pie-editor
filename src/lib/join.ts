@@ -1,6 +1,6 @@
 import {
-  AudioSampleSink,
-  AudioSampleSource,
+  AudioBufferSink,
+  AudioBufferSource,
   BlobSource,
   BufferTarget,
   Input,
@@ -12,6 +12,7 @@ import {
   type InputAudioTrack,
 } from "mediabunny";
 import { format, formats, type Clip, type Result } from "./convert";
+import { channels, mix } from "./mix";
 import { sum } from "./time";
 
 type Options = {
@@ -21,26 +22,48 @@ type Options = {
 };
 
 type Part = Clip & { offset: number };
-type Video = { sink: VideoSampleSink; source: VideoSampleSource };
-type Audio = { sink: AudioSampleSink; source: AudioSampleSource };
+type Audio = { sink: AudioBufferSink; rate: number };
+type Reader = {
+  width: number;
+  height: number;
+  video: VideoSampleSink;
+  audio: Audio | null;
+  lost: boolean;
+};
 
 const quality = new Quality("high");
 
 const getAudio = async (track: InputAudioTrack): Promise<Audio | null> => {
-  const codec = await getFirstEncodableAudioCodec(["aac", "opus"], {
-    numberOfChannels: await track.getNumberOfChannels(),
-    sampleRate: await track.getSampleRate(),
-  });
-
-  if (!codec || !(await track.canDecode())) {
+  if (!(await track.canDecode())) {
     return null;
   }
 
-  return { sink: new AudioSampleSink(track), source: new AudioSampleSource({ codec, quality }) };
+  return { sink: new AudioBufferSink(track), rate: await track.getSampleRate() };
+};
+
+const read = async (file: File): Promise<Reader> => {
+  const input = new Input({ formats, source: new BlobSource(file) });
+  const video = await input.getPrimaryVideoTrack();
+  const audio = await input.getPrimaryAudioTrack();
+
+  if (!video || !(await video.canDecode())) {
+    throw new Error(`this browser can't read ${file.name}`);
+  }
+
+  const sound = audio && (await getAudio(audio));
+
+  return {
+    width: await video.getDisplayWidth(),
+    height: await video.getDisplayHeight(),
+    video: new VideoSampleSink(video),
+    audio: sound,
+    lost: audio !== null && !sound,
+  };
 };
 
 const addVideo = async (
-  { sink, source }: Video,
+  sink: VideoSampleSink,
+  source: VideoSampleSource,
   { start, end, offset }: Part,
   report: (seconds: number) => void,
 ) => {
@@ -56,49 +79,46 @@ const addVideo = async (
   }
 };
 
-const addAudio = async ({ sink, source }: Audio, { start, end, offset }: Part) => {
-  for await (const sample of sink.samples(start, end)) {
-    const { timestamp, sampleRate, numberOfFrames } = sample;
-    const first = Math.max(Math.round((start - timestamp) * sampleRate), 0);
-    const last = Math.min(Math.round((end - timestamp) * sampleRate), numberOfFrames);
-
-    if (first < last) {
-      const cut = sample.trim(first, last);
-
-      cut.setTimestamp(cut.timestamp - start + offset);
-      await source.add(cut);
-      cut.close();
-    }
-
-    sample.close();
+const addAudio = async (source: AudioBufferSource, buffers: AsyncGenerator<AudioBuffer>) => {
+  for await (const buffer of buffers) {
+    await source.add(buffer);
   }
 };
 
-export const join = async (
-  file: File,
-  { clips, signal, onProgress }: Options,
-): Promise<Result> => {
-  const input = new Input({ formats, source: new BlobSource(file) });
-  const videoTrack = await input.getPrimaryVideoTrack();
-  const audioTrack = await input.getPrimaryAudioTrack();
+export const join = async ({ clips, signal, onProgress }: Options): Promise<Result> => {
+  const readers = new Map<File, Reader>();
 
-  if (!videoTrack || !(await videoTrack.canDecode())) {
-    throw new Error("this browser can't read this video");
+  for (const { source } of clips) {
+    if (!readers.has(source.file)) {
+      readers.set(source.file, await read(source.file));
+    }
   }
 
-  const video = {
-    sink: new VideoSampleSink(videoTrack),
-    source: new VideoSampleSource({ codec: "avc", quality, transform: { force: true } }),
-  };
-  const audio = audioTrack && (await getAudio(audioTrack));
+  const all = [...readers.values()];
+  const { width, height } = all[0];
+  const rates = all.flatMap(({ audio }) => audio?.rate ?? []);
+  const sampleRate = rates.every((rate) => rate === 44_100) ? 44_100 : 48_000;
+  const codec = await getFirstEncodableAudioCodec(["aac", "opus"], {
+    numberOfChannels: channels,
+    sampleRate,
+  });
+  const audible = rates.length > 0;
+
+  const video = new VideoSampleSource({
+    codec: "avc",
+    quality,
+    sizeChangeBehavior: "contain",
+    transform: { width, height, fit: "contain" },
+  });
+  const audio = audible && codec ? new AudioBufferSource({ codec, quality }) : null;
 
   const target = new BufferTarget();
   const output = new Output({ format, target });
 
-  output.addVideoTrack(video.source);
+  output.addVideoTrack(video);
 
   if (audio) {
-    output.addAudioTrack(audio.source);
+    output.addAudioTrack(audio);
   }
 
   const total = sum(clips);
@@ -113,9 +133,13 @@ export const join = async (
     await output.start();
 
     for (const clip of clips) {
+      const reader = readers.get(clip.source.file)!;
       const part = { ...clip, offset };
 
-      await Promise.all([addVideo(video, part, report), audio && addAudio(audio, part)]);
+      await Promise.all([
+        addVideo(reader.video, video, part, report),
+        audio && addAudio(audio, mix(reader.audio?.sink, clip, sampleRate)),
+      ]);
       offset += clip.end - clip.start;
     }
 
@@ -127,6 +151,6 @@ export const join = async (
 
   return {
     blob: new Blob([target.buffer!], { type: format.mimeType }),
-    lostAudio: audioTrack !== null && !audio,
+    lostAudio: (audible && !codec) || all.some(({ lost }) => lost),
   };
 };

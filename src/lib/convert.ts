@@ -14,8 +14,9 @@ import {
   type InputAudioTrack,
   type InputVideoTrack,
 } from "mediabunny";
+import type { Source } from "./source";
 
-export type Clip = { start: number; end: number };
+export type Clip = { source: Source; start: number; end: number };
 
 type Options = {
   clip: Clip;
@@ -40,14 +41,11 @@ const getAudioOptions = async (track: InputAudioTrack): Promise<ConversionAudioO
   return { codec: codec === "opus" ? "opus" : "aac" };
 };
 
-export const convert = async (
-  file: File,
-  { clip, signal, onProgress }: Options,
-): Promise<Result> => {
+export const convert = async ({ clip, signal, onProgress }: Options): Promise<Result> => {
   const target = new BufferTarget();
 
   const conversion = await Conversion.init({
-    input: new Input({ formats, source: new BlobSource(file) }),
+    input: new Input({ formats, source: new BlobSource(clip.source.file) }),
     output: new Output({ format, target }),
     video: getVideoOptions,
     audio: getAudioOptions,

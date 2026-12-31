@@ -1,39 +1,44 @@
 import { ref, type Ref } from "vue";
-
-type State =
-  | { kind: "empty" }
-  | { kind: "ready"; file: File; url: string }
-  | { kind: "error"; name: string };
+import { load, type Source } from "../lib/source";
 
 type Video = {
-  state: Ref<State>;
-  open: (file: File) => void;
+  sources: Ref<Source[]>;
+  error: Ref<string>;
+  open: (files: File[]) => Promise<void>;
   close: () => void;
-  fail: () => void;
+  fail: (url: string) => void;
 };
 
 export const useVideo = (): Video => {
-  const state = ref<State>({ kind: "empty" });
+  const sources = ref<Source[]>([]);
+  const error = ref("");
 
-  const set = (next: State) => {
-    if (state.value.kind === "ready") {
-      URL.revokeObjectURL(state.value.url);
-    }
+  const open = async (files: File[]) => {
+    const results = await Promise.allSettled(files.map(load));
+    const loaded = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
+    const failed = files.filter((_, index) => results[index].status === "rejected");
+    const names = failed.map((file) => file.name).join(", ");
 
-    state.value = next;
-  };
+    error.value = names && `Can't open ${names}..`;
 
-  const open = (file: File) => {
-    set({ kind: "ready", file, url: URL.createObjectURL(file) });
-  };
-
-  const close = () => set({ kind: "empty" });
-
-  const fail = () => {
-    if (state.value.kind === "ready") {
-      set({ kind: "error", name: state.value.file.name });
+    if (loaded.length > 0) {
+      sources.value = [...sources.value, ...loaded];
     }
   };
 
-  return { state, open, close, fail };
+  const close = () => {
+    sources.value.forEach((source) => URL.revokeObjectURL(source.url));
+    sources.value = [];
+    error.value = "";
+  };
+
+  const fail = (url: string) => {
+    const source = sources.value.find((source) => source.url === url);
+
+    if (source) {
+      error.value = `Can't play ${source.file.name}..`;
+    }
+  };
+
+  return { sources, error, open, close, fail };
 };

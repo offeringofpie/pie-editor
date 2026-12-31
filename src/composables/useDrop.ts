@@ -2,7 +2,7 @@ import { onMounted, onUnmounted } from "vue";
 
 const fileType = "Files";
 
-export const useDrop = (onFile: (file: File) => void): void => {
+export const useDrop = (onFiles: (files: File[]) => void): void => {
   const over = (event: DragEvent) => {
     if (!event.dataTransfer?.types.includes(fileType)) {
       return;
@@ -12,14 +12,14 @@ export const useDrop = (onFile: (file: File) => void): void => {
   };
 
   const drop = (event: DragEvent) => {
-    const file = event.dataTransfer?.files[0];
+    const files = [...(event.dataTransfer?.files ?? [])];
 
-    if (!file) {
+    if (files.length === 0) {
       return;
     }
 
     event.preventDefault();
-    onFile(file);
+    onFiles(files);
   };
 
   onMounted(() => {

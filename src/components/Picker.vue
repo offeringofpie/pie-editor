@@ -1,15 +1,15 @@
 <script setup lang="ts">
-const emit = defineEmits<{ select: [file: File] }>();
+const emit = defineEmits<{ select: [files: File[]] }>();
 
 const pick = (event: Event) => {
-  const file = (event.target as HTMLInputElement).files?.[0];
+  const files = [...((event.target as HTMLInputElement).files ?? [])];
 
-  if (file) {
-    emit("select", file);
+  if (files.length > 0) {
+    emit("select", files);
   }
 };
 </script>
 
 <template>
-  <input type="file" accept="video/*,.mkv" @change="pick" />
+  <input type="file" accept="video/*,.mkv" multiple @change="pick" />
 </template>

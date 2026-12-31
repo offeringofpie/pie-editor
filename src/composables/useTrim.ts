@@ -1,5 +1,6 @@
-import { computed, ref, type ComputedRef, type Ref } from "vue";
+import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import type { Clip } from "../lib/convert";
+import type { Source } from "../lib/source";
 import { sum } from "../lib/time";
 import { useUndo, type Edit } from "./useUndo";
 
@@ -12,10 +13,8 @@ type Trim = {
   splittable: ComputedRef<boolean>;
   oldest: ComputedRef<boolean>;
   newest: ComputedRef<boolean>;
-  duration: Ref<number>;
   time: Ref<number>;
   playing: Ref<boolean>;
-  load: () => void;
   play: () => void;
   pause: () => void;
   finish: () => void;
@@ -33,14 +32,19 @@ type Trim = {
   redo: () => void;
 };
 
-export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>): Trim => {
-  const clips = ref<Clip[]>([{ start: 0, end: Infinity }]);
+const whole = (source: Source): Clip => ({ source, start: 0, end: source.duration });
+
+export const useTrim = (videos: Ref<HTMLVideoElement[]>, sources: () => Source[]): Trim => {
+  const clips = ref<Clip[]>(sources().map(whole));
   const selected = ref(0);
   const clip = computed(() => clips.value[selected.value]);
-  const duration = ref(0);
   const time = ref(0);
   const playing = ref(false);
   let trimming = false;
+  let frame = 0;
+
+  const getVideo = (url: string) => videos.value.find(({ src }) => src === url);
+  const video = computed(() => getVideo(clip.value.source.url));
 
   const splittable = computed(() => {
     const { start, end } = clip.value;
@@ -48,19 +52,18 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>):
     return time.value - start >= minimum && end - time.value >= minimum;
   });
 
-  const load = () => {
-    duration.value = video.value!.duration;
-    clip.value.end = duration.value;
-  };
-
   const seek = (seconds: number) => {
     video.value!.currentTime = seconds + tolerance;
     time.value = seconds;
   };
 
-  const stopAt = (seconds: number) => {
+  const stop = () => {
     playing.value = false;
     video.value!.pause();
+  };
+
+  const stopAt = (seconds: number) => {
+    stop();
     seek(seconds);
   };
 
@@ -73,9 +76,10 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>):
   };
 
   const restore = (edit: Edit) => {
+    stop();
     clips.value = edit.clips;
     selected.value = edit.selected;
-    stopAt(edit.time);
+    seek(edit.time);
   };
 
   const { oldest, newest, record, undo, redo } = useUndo(capture, restore);
@@ -103,7 +107,7 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>):
   };
 
   const select = (index: number) => {
-    video.value!.pause();
+    stop();
     jump(index);
   };
 
@@ -117,11 +121,12 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>):
   };
 
   const step = (frames: number) => {
-    const frame = Math.floor((time.value + tolerance) * rate.value) + frames;
+    const { rate } = clip.value.source;
+    const target = Math.floor((time.value + tolerance) * rate) + frames;
     const before = sum(clips.value.slice(0, selected.value));
-    const position = before + frame / rate.value - clip.value.start;
+    const position = before + target / rate - clip.value.start;
 
-    video.value!.pause();
+    stop();
     scrub(Math.min(Math.max(position, 0), sum(clips.value)));
   };
 
@@ -131,7 +136,7 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>):
     }
 
     record();
-    clips.value.splice(selected.value + 1, 0, { start: time.value, end: clip.value.end });
+    clips.value.splice(selected.value + 1, 0, { ...clip.value, start: time.value });
     clip.value.end = time.value;
     selected.value += 1;
   };
@@ -154,9 +159,29 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>):
       return;
     }
 
+    stop();
     record();
     clips.value.splice(selected.value, 1);
-    select(Math.min(selected.value, clips.value.length - 1));
+    jump(Math.min(selected.value, clips.value.length - 1));
+  };
+
+  const pause = () => {
+    if (video.value?.paused && !video.value.ended) {
+      playing.value = false;
+    }
+  };
+
+  const start = () => {
+    video.value!.play().catch(pause);
+  };
+
+  const unlock = () => {
+    const idle = videos.value.filter((item) => item !== video.value);
+
+    idle.forEach((item) => {
+      item.play().catch(pause);
+      item.pause();
+    });
   };
 
   const advance = () => {
@@ -166,7 +191,7 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>):
     }
 
     jump(selected.value + 1);
-    video.value!.play();
+    start();
   };
 
   const finish = () => {
@@ -190,7 +215,8 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>):
       advance();
     }
 
-    requestAnimationFrame(endStop);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(endStop);
   };
 
   const play = () => {
@@ -204,20 +230,38 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>):
     endStop();
   };
 
-  const pause = () => {
-    if (!video.value?.ended) {
-      playing.value = false;
-    }
-  };
-
   const toggle = () => {
     if (playing.value) {
       video.value!.pause();
       return;
     }
 
-    video.value!.play();
+    start();
+    unlock();
   };
+
+  const cue = () => {
+    const next = clips.value[selected.value + 1];
+
+    if (next && next.source.url !== clip.value.source.url) {
+      getVideo(next.source.url)!.currentTime = next.start + tolerance;
+    }
+  };
+
+  watch(sources, (all, known) => {
+    record();
+    clips.value.push(...all.slice(known.length).map(whole));
+  });
+
+  watch(video, (_, previous) => {
+    previous?.pause();
+
+    if (playing.value) {
+      start();
+    }
+  });
+
+  watch([selected, playing], cue);
 
   return {
     clips,
@@ -225,10 +269,8 @@ export const useTrim = (video: Ref<HTMLVideoElement | null>, rate: Ref<number>):
     splittable,
     oldest,
     newest,
-    duration,
     time,
     playing,
-    load,
     play,
     pause,
     finish,

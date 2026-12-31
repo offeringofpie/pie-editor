@@ -13,7 +13,7 @@ type Export = {
   start: () => Promise<void>;
 };
 
-export const useExport = (file: File, clips: Ref<Clip[]>): Export => {
+export const useExport = (clips: Ref<Clip[]>): Export => {
   const state = ref<State>({ kind: "idle" });
   const controller = new AbortController();
 
@@ -27,12 +27,12 @@ export const useExport = (file: File, clips: Ref<Clip[]>): Export => {
     if (parts.length > 1) {
       const { join } = await import("../lib/join");
 
-      return join(file, { ...options, clips: parts });
+      return join({ ...options, clips: parts });
     }
 
     const { convert } = await import("../lib/convert");
 
-    return convert(file, { ...options, clip: parts[0] });
+    return convert({ ...options, clip: parts[0] });
   };
 
   const start = async () => {
@@ -43,9 +43,10 @@ export const useExport = (file: File, clips: Ref<Clip[]>): Export => {
     onProgress(0);
 
     try {
-      const { blob, lostAudio } = await render(clips.value.map((clip) => ({ ...clip })));
+      const parts = clips.value.map((clip) => ({ ...clip }));
+      const { blob, lostAudio } = await render(parts);
 
-      await save(blob, file.name.replace(/\.[^.]+$/, ""));
+      await save(blob, parts[0].source.file.name.replace(/\.[^.]+$/, ""));
       state.value = { kind: "done", lostAudio };
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {

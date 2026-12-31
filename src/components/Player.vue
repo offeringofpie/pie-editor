@@ -2,26 +2,24 @@
 import { computed, ref } from "vue";
 import { useExport } from "../composables/useExport";
 import { useKeys } from "../composables/useKeys";
-import { useRate } from "../composables/useRate";
 import { useTrim } from "../composables/useTrim";
+import type { Source } from "../lib/source";
 import Menu from "./Menu.vue";
 import Progress from "./Progress.vue";
 import Track from "./Track.vue";
 
-const props = defineProps<{ file: File; url: string }>();
-const emit = defineEmits<{ close: []; fail: [] }>();
+const props = defineProps<{ sources: Source[]; error: string }>();
+const emit = defineEmits<{ close: []; fail: [url: string] }>();
 
-const video = ref<HTMLVideoElement | null>(null);
+const videos = ref<HTMLVideoElement[]>([]);
 const {
   clips,
   selected,
   splittable,
   oldest,
   newest,
-  duration,
   time,
   playing,
-  load,
   play,
   pause,
   finish,
@@ -37,12 +35,18 @@ const {
   remove,
   undo,
   redo,
-} = useTrim(video, useRate(props.file));
-const { state, start } = useExport(props.file, clips);
+} = useTrim(videos, () => props.sources);
+const { state, start } = useExport(clips);
 
 const running = computed(() => state.value.kind === "running");
 const status = computed(() => (running.value ? "exporting" : "ready"));
 const progress = computed(() => (state.value.kind === "running" ? state.value.progress : 0));
+
+const screens = computed(() => {
+  const { url } = clips.value[selected.value].source;
+
+  return props.sources.map((source) => ({ url: source.url, active: source.url === url }));
+});
 
 const message = computed(() => {
   if (state.value.kind === "error") {
@@ -50,14 +54,16 @@ const message = computed(() => {
   }
 
   if (state.value.kind === "done" && state.value.lostAudio) {
-    return "Exported without sound: this browser can't convert it";
+    return "Exported with missing sound: this browser can't convert it";
   }
 
   return "";
 });
 
+const messages = computed(() => [props.error, message.value].filter(Boolean));
+
 const close = () => emit("close");
-const fail = () => emit("fail");
+const fail = (event: Event) => emit("fail", (event.target as HTMLVideoElement).src);
 
 useKeys({
   " ": toggle,
@@ -77,25 +83,29 @@ useKeys({
   <header class="header">
     <Menu :status="status" @close="close" @export="start" />
     <Progress v-if="running" class="bar" :value="progress" />
-    <p v-else-if="message" class="message" role="alert">{{ message }}</p>
+    <div class="messages" role="alert">
+      <p v-for="text in messages" :key="text">{{ text }}</p>
+    </div>
   </header>
-  <video
-    ref="video"
-    class="player"
-    :src="url"
-    playsinline
-    @loadedmetadata="load"
-    @play="play"
-    @pause="pause"
-    @ended="finish"
-    @click="toggle"
-    @error="fail"
-  />
+  <div class="player">
+    <video
+      v-for="screen in screens"
+      :key="screen.url"
+      ref="videos"
+      :class="{ active: screen.active }"
+      :src="screen.url"
+      preload="auto"
+      playsinline
+      @play="play"
+      @pause="pause"
+      @ended="finish"
+      @click="toggle"
+      @error="fail"
+    />
+  </div>
   <Track
-    v-if="duration"
     :clips="clips"
     :selected="selected"
-    :duration="duration"
     :time="time"
     :playing="playing"
     :splittable="splittable"
@@ -125,21 +135,35 @@ useKeys({
     left: 0;
   }
 
-  .message {
+  .messages {
     position: absolute;
     top: 100%;
     right: 0;
     max-width: 24rem;
-    margin: 0;
-    padding: calc(var(--space) / 2) var(--space);
     background: var(--ground);
     color: var(--danger);
     overflow-wrap: anywhere;
   }
+
+  p {
+    margin: 0;
+    padding: calc(var(--space) / 2) var(--space);
+  }
 }
 
 .player {
-  width: 100%;
-  height: 100%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+
+  video {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+  }
+
+  .active {
+    visibility: visible;
+  }
 }
 </style>
