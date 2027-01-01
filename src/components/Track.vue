@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useKeys } from "../composables/useKeys";
 import { minimum } from "../composables/useTrim";
+import { useZoom } from "../composables/useZoom";
 import type { Clip } from "../lib/convert";
 import { sum } from "../lib/time";
 import Block from "./Block.vue";
@@ -31,7 +33,9 @@ const emit = defineEmits<{
 
 const grip = ref<{ start: number; scale: number } | null>(null);
 const rail = ref<HTMLElement | null>(null);
+const head = ref<HTMLElement | null>(null);
 const aim = ref(0);
+const carrying = ref(false);
 
 const label = computed(() => (props.playing ? "Pause" : "Play"));
 const uncuttable = computed(() => !props.splittable);
@@ -52,7 +56,11 @@ const gap = computed(() => percent(Math.max(lead.value, -offset.value)));
 const left = computed(() => percent(offset.value + lead.value - clip.value.start));
 const width = computed(() => percent(duration.value));
 const guide = computed(() => percent(aim.value));
+const spot = computed(() => percent(position.value));
 const aiming = computed(() => aim.value > 0 && aim.value < total.value);
+
+const { zoom, closest, widest, closer, wider, reveal } = useZoom(head, scale);
+const span = computed(() => `${zoom.value * 100}%`);
 
 const settle = () => emit("settle");
 
@@ -118,6 +126,14 @@ const shift = (distance: number) => {
   }
 };
 
+const drag = () => {
+  carrying.value = true;
+};
+
+const drop = () => {
+  carrying.value = false;
+};
+
 const back = () => shift(-1);
 const forward = () => shift(1);
 const toggle = () => emit("toggle");
@@ -127,6 +143,19 @@ const undo = () => emit("undo");
 const redo = () => emit("redo");
 const select = (index: number) => emit("select", index);
 const move = (index: number) => emit("move", index);
+
+watch(spot, () => {
+  if (!carrying.value) {
+    reveal("nearest");
+  }
+});
+
+useKeys({
+  "+": closer,
+  "shift++": closer,
+  "=": closer,
+  "-": wider,
+});
 </script>
 
 <template>
@@ -155,69 +184,90 @@ const move = (index: number) => emit("move", index);
     >
       <svg aria-hidden="true"><use href="#remove" /></svg>
     </button>
+    <div class="view">
+      <fieldset
+        aria-label="Track"
+        @pointermove="hover"
+        @pointerleave="leave"
+        @keydown.alt.left.prevent="back"
+        @keydown.alt.right.prevent="forward"
+      >
+        <ol ref="rail" @click="point" @dragstart.capture="drag" @dragend="drop">
+          <Block
+            v-for="(item, index) in clips"
+            :key="index"
+            :clip="item"
+            :index="index"
+            :selected="selected"
+            :scale="scale"
+            @select="select"
+            @move="move"
+          />
+        </ol>
+        <span v-if="aiming" class="guide" />
+        <span ref="head" class="head" />
+        <input
+          class="position"
+          type="range"
+          aria-label="Position"
+          step="any"
+          :max="scale"
+          :value="position"
+          @input="scrub"
+        />
+        <input
+          class="start"
+          type="range"
+          aria-label="Start"
+          step="0.01"
+          :max="duration"
+          :value="clip.start"
+          @pointerdown="grab"
+          @input="start"
+          @keydown.left.exact.stop
+          @keydown.right.exact.stop
+          @keyup="settle"
+        />
+        <input
+          class="end"
+          type="range"
+          aria-label="End"
+          step="0.01"
+          :max="duration"
+          :value="clip.end"
+          @pointerdown="grab"
+          @input="end"
+          @keydown.left.exact.stop
+          @keydown.right.exact.stop
+          @keyup="settle"
+        />
+      </fieldset>
+    </div>
     <button type="button" aria-label="Undo" title="Undo" :disabled="oldest" @click="undo">
       <svg aria-hidden="true"><use href="#undo" /></svg>
     </button>
     <button type="button" aria-label="Redo" title="Redo" :disabled="newest" @click="redo">
       <svg aria-hidden="true"><use href="#redo" /></svg>
     </button>
-    <fieldset
-      aria-label="Track"
-      @pointermove="hover"
-      @pointerleave="leave"
-      @keydown.alt.left.prevent="back"
-      @keydown.alt.right.prevent="forward"
+    <button
+      type="button"
+      aria-label="Zoom out"
+      title="Zoom out (-)"
+      :disabled="widest"
+      @click="wider"
     >
-      <ol ref="rail" @click="point">
-        <Block
-          v-for="(item, index) in clips"
-          :key="index"
-          :clip="item"
-          :index="index"
-          :selected="selected"
-          :scale="scale"
-          @select="select"
-          @move="move"
-        />
-      </ol>
-      <span v-if="aiming" class="guide" />
-      <input
-        class="position"
-        type="range"
-        aria-label="Position"
-        step="any"
-        :max="scale"
-        :value="position"
-        @input="scrub"
-      />
-      <input
-        class="start"
-        type="range"
-        aria-label="Start"
-        step="0.01"
-        :max="duration"
-        :value="clip.start"
-        @pointerdown="grab"
-        @input="start"
-        @keydown.left.exact.stop
-        @keydown.right.exact.stop
-        @keyup="settle"
-      />
-      <input
-        class="end"
-        type="range"
-        aria-label="End"
-        step="0.01"
-        :max="duration"
-        :value="clip.end"
-        @pointerdown="grab"
-        @input="end"
-        @keydown.left.exact.stop
-        @keydown.right.exact.stop
-        @keyup="settle"
-      />
-    </fieldset>
-    <Length :clip="clip" :duration="duration" @change="resize" />
+      <svg aria-hidden="true"><use href="#wider" /></svg>
+    </button>
+    <button
+      type="button"
+      aria-label="Zoom in"
+      title="Zoom in (+)"
+      :disabled="closest"
+      @click="closer"
+    >
+      <svg aria-hidden="true"><use href="#closer" /></svg>
+    </button>
+    <Length :clip="clip" @change="resize" />
   </div>
 </template>
 
@@ -235,7 +285,7 @@ const move = (index: number) => emit("move", index);
   }
 
   button {
-    padding: calc(var(--space) / 2);
+    padding: calc(var(--space) / 2) calc(var(--space) / 4);
     border: 0;
     background: none;
     color: var(--accent);
@@ -245,6 +295,10 @@ const move = (index: number) => emit("move", index);
       opacity: 0.3;
       cursor: default;
     }
+
+    @media (min-width: 48rem) {
+      padding: calc(var(--space) / 2);
+    }
   }
 
   svg {
@@ -253,12 +307,26 @@ const move = (index: number) => emit("move", index);
     height: calc(var(--space) * 1.5);
   }
 
+  .view {
+    flex: 1 0 100%;
+    order: -1;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) transparent;
+
+    @media (min-width: 48rem) {
+      flex: 1 1 0;
+      order: 0;
+      margin: 0 calc(var(--space) / 2);
+    }
+  }
+
   fieldset {
     display: grid;
-    flex: 1 0 100%;
     grid-template-columns: minmax(0, 1fr);
-    order: -1;
     align-items: center;
+    width: v-bind(span);
     margin: 0;
     padding: calc(var(--space) / 2) var(--space);
     border: 0;
@@ -266,12 +334,6 @@ const move = (index: number) => emit("move", index);
 
     &:has(input:active) ol {
       pointer-events: none;
-    }
-
-    @media (min-width: 48rem) {
-      flex: 1 1 0;
-      order: 0;
-      margin: 0 calc(var(--space) / 2);
     }
   }
 
@@ -296,6 +358,13 @@ const move = (index: number) => emit("move", index);
     margin: calc(var(--space) / -2) 0 calc(var(--space) / -2) v-bind(guide);
     border-left: 1px dashed;
     pointer-events: none;
+  }
+
+  .head {
+    grid-area: 1 / 1;
+    width: 0;
+    margin-left: v-bind(spot);
+    scroll-margin-inline: calc(var(--space) * 2);
   }
 
   input {

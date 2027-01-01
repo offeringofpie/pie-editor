@@ -4,7 +4,7 @@ export const useKeys = (actions: Record<string, () => void>): void => {
   const press = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     const typing = target.matches("input[type=text]");
-    const pressing = event.key === " " && target.matches("button, select");
+    const pressing = event.key === " " && target.matches("button");
 
     if (event.altKey || typing || pressing) {
       return;
