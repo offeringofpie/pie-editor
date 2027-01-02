@@ -10,12 +10,19 @@ type State =
 
 type Export = {
   state: Ref<State>;
+  name: Ref<string>;
+  rename: (text: string) => void;
   start: () => Promise<void>;
 };
 
 export const useExport = (clips: Ref<Clip[]>): Export => {
   const state = ref<State>({ kind: "idle" });
+  const name = ref(clips.value[0].source.file.name.replace(/\.[^.]+$/, ""));
   const controller = new AbortController();
+
+  const rename = (text: string) => {
+    name.value = text;
+  };
 
   const onProgress = (progress: number) => {
     state.value = { kind: "running", progress };
@@ -46,7 +53,7 @@ export const useExport = (clips: Ref<Clip[]>): Export => {
       const parts = clips.value.map((clip) => ({ ...clip }));
       const { blob, lostAudio } = await render(parts);
 
-      await save(blob, parts[0].source.file.name.replace(/\.[^.]+$/, ""));
+      await save(blob, name.value);
       state.value = { kind: "done", lostAudio };
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
@@ -60,5 +67,5 @@ export const useExport = (clips: Ref<Clip[]>): Export => {
 
   onUnmounted(() => controller.abort());
 
-  return { state, start };
+  return { state, name, rename, start };
 };

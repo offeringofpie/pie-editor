@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import type { Clip } from "../lib/convert";
-import { format } from "../lib/time";
+import Length from "./Length.vue";
 
 const props = defineProps<{ clip: Clip; index: number; selected: number; scale: number }>();
-const emit = defineEmits<{ select: [index: number]; move: [index: number] }>();
+const emit = defineEmits<{
+  select: [index: number];
+  move: [index: number];
+  resize: [seconds: number];
+}>();
 
 const over = ref(false);
 
 const number = computed(() => props.index + 1);
 const length = computed(() => props.clip.end - props.clip.start);
-const label = computed(() => format(length.value));
 const width = computed(() => `${(length.value / props.scale) * 100}%`);
 const active = computed(() => props.index === props.selected);
 
@@ -26,9 +29,12 @@ const state = computed(() => {
   return props.index < props.selected ? "before" : "after";
 });
 
+const select = () => emit("select", props.index);
+const resize = (seconds: number) => emit("resize", seconds);
+
 const drag = (event: DragEvent) => {
-  event.dataTransfer!.setData("clip", label.value);
-  emit("select", props.index);
+  event.dataTransfer!.setData("clip", String(props.index));
+  select();
 };
 
 const enter = (event: DragEvent) => {
@@ -62,7 +68,7 @@ const drop = () => {
   >
     <span class="label">
       <b>{{ number }}</b>
-      {{ label }}
+      <Length :clip="clip" @focus="select" @change="resize" />
     </span>
   </li>
 </template>
@@ -70,7 +76,8 @@ const drop = () => {
 <style scoped>
 .block {
   flex: 0 0 v-bind(width);
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
   border: 1px solid var(--ground);
   border-radius: calc(var(--space) / 4);
   background: var(--highlight);

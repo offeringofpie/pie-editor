@@ -4,9 +4,8 @@ import { useKeys } from "../composables/useKeys";
 import { minimum } from "../composables/useTrim";
 import { useZoom } from "../composables/useZoom";
 import type { Clip } from "../lib/convert";
-import { sum } from "../lib/time";
+import { format, sum } from "../lib/time";
 import Block from "./Block.vue";
-import Length from "./Length.vue";
 
 const props = defineProps<{
   clips: Clip[];
@@ -42,6 +41,7 @@ const uncuttable = computed(() => !props.splittable);
 const single = computed(() => props.clips.length === 1);
 const clip = computed(() => props.clips[props.selected]);
 const total = computed(() => sum(props.clips));
+const length = computed(() => format(total.value));
 const offset = computed(() => sum(props.clips.slice(0, props.selected)));
 
 const duration = computed(() => clip.value.source.duration);
@@ -192,7 +192,13 @@ useKeys({
         @keydown.alt.left.prevent="back"
         @keydown.alt.right.prevent="forward"
       >
-        <ol ref="rail" @click="point" @dragstart.capture="drag" @dragend="drop">
+        <ol
+          ref="rail"
+          :class="{ carrying }"
+          @click="point"
+          @dragstart.capture="drag"
+          @dragend="drop"
+        >
           <Block
             v-for="(item, index) in clips"
             :key="index"
@@ -202,6 +208,7 @@ useKeys({
             :scale="scale"
             @select="select"
             @move="move"
+            @resize="resize"
           />
         </ol>
         <span v-if="aiming" class="guide" />
@@ -267,7 +274,7 @@ useKeys({
     >
       <svg aria-hidden="true"><use href="#closer" /></svg>
     </button>
-    <Length :clip="clip" @change="resize" />
+    <span class="total" title="Total length">{{ length }}</span>
   </div>
 </template>
 
@@ -280,8 +287,10 @@ useKeys({
   align-items: center;
   padding: var(--space);
 
-  .length {
+  .total {
     margin-left: auto;
+    padding: 0 calc(var(--space) / 2);
+    font-variant-numeric: tabular-nums;
   }
 
   button {
@@ -332,7 +341,7 @@ useKeys({
     border: 0;
     overflow: clip;
 
-    &:has(input:active) ol {
+    &:has(> input:active) ol {
       pointer-events: none;
     }
   }
@@ -345,6 +354,10 @@ useKeys({
     padding: 0;
     background: color-mix(in srgb, var(--accent) 10%, var(--ground));
     list-style: none;
+
+    &.carrying :deep(input) {
+      pointer-events: none;
+    }
   }
 
   .active {

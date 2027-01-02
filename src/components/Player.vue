@@ -38,7 +38,7 @@ const {
   undo,
   redo,
 } = useTrim(videos, () => props.sources);
-const { state, start } = useExport(clips);
+const { state, name, rename, start } = useExport(clips);
 const { state: scan, start: detect } = useScan(clips, slice);
 
 const running = computed(() => state.value.kind === "running");
@@ -98,7 +98,7 @@ useKeys({
 
 <template>
   <header class="header">
-    <Menu :status="status" @close="close" @export="start" />
+    <Menu :name="name" :status="status" @rename="rename" @close="close" @export="start" />
     <Progress v-if="running" class="bar" label="Export progress" :value="progress" />
     <Progress v-else-if="scanning" class="bar" label="Scan progress" :value="scanned" />
     <div class="messages" role="alert">

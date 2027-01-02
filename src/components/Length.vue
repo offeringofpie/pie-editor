@@ -22,43 +22,42 @@ const enter = (event: Event) => {
 </script>
 
 <template>
-  <div class="length">
-    <input
-      type="text"
-      inputmode="numeric"
-      autocomplete="off"
-      aria-label="Length"
-      title="Length"
-      :value="length"
-      @change="enter"
-    />
-  </div>
+  <input
+    class="length"
+    type="text"
+    inputmode="numeric"
+    autocomplete="off"
+    aria-label="Length"
+    title="Length"
+    :value="length"
+    @click.stop
+    @keydown.stop
+    @change="enter"
+  />
 </template>
 
 <style scoped>
 .length {
-  display: flex;
-  align-items: center;
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--accent) 15%, var(--ground));
+  flex: none;
+  width: calc(var(--space) * 5);
+  margin: 0;
+  padding: calc(var(--space) / 4) 0;
+  border: 0;
+  border-radius: calc(var(--space) / 4);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  pointer-events: auto;
+  appearance: none;
 
-  input {
-    width: 6rem;
-    height: 2.5rem;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: inherit;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: center;
-    appearance: none;
+  &:hover {
+    background: color-mix(in srgb, var(--accent) 15%, var(--ground));
+  }
 
-    &:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: -2px;
-    }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
 }
 </style>
